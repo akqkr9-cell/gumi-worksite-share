@@ -956,7 +956,10 @@
       onclick: function () { openScheduleDialog(item); }
     });
     btn.appendChild(el('span', { class: 'cal-st', 'aria-hidden': 'true' }));
-    btn.appendChild(el('span', { class: 'cal-item-label', text: label }));
+    btn.appendChild(el('span', { class: 'cal-item-body' }, [
+      el('span', { class: 'cal-item-company', text: item.company || '-' }),
+      el('span', { class: 'cal-item-title', text: item.title || '-' })
+    ]));
     return btn;
   }
 
