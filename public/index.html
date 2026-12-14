@@ -61,6 +61,10 @@
     <div class="card-head">
       <h2 id="schedule-heading">협력업체 공사일정</h2>
       <div class="head-actions">
+        <div class="view-toggle" role="group" aria-label="보기 방식 선택">
+          <button type="button" class="view-btn is-active" data-view="list" aria-pressed="true">☰ 목록</button>
+          <button type="button" class="view-btn" data-view="calendar" aria-pressed="false">▦ 달력</button>
+        </div>
         <button type="button" id="btn-company-open" class="btn small ghost" hidden>업체 관리</button>
         <button type="button" id="btn-export" class="btn small">CSV 내보내기</button>
         <button type="button" id="btn-add" class="btn small primary">+ 일정 등록</button>
@@ -100,25 +104,52 @@
 
     <p id="result-count" class="result-count"></p>
 
-    <div id="schedule-table-wrap" class="table-wrap">
-      <table id="schedule-table">
-        <thead>
-          <tr>
-            <th scope="col">상태</th>
-            <th scope="col">업체</th>
-            <th scope="col">공사명 / 현장명</th>
-            <th scope="col">작업 기간</th>
-            <th scope="col">작업 위치</th>
-            <th scope="col">담당자</th>
-            <th scope="col">주요 작업 내용</th>
-            <th scope="col"><span class="sr-only">관리</span></th>
-          </tr>
-        </thead>
-        <tbody id="schedule-tbody"></tbody>
-      </table>
+    <div id="schedule-list-view">
+      <div id="schedule-table-wrap" class="table-wrap">
+        <table id="schedule-table">
+          <thead>
+            <tr>
+              <th scope="col">상태</th>
+              <th scope="col">업체</th>
+              <th scope="col">공사명 / 현장명</th>
+              <th scope="col">작업 기간</th>
+              <th scope="col">작업 위치</th>
+              <th scope="col">담당자</th>
+              <th scope="col">주요 작업 내용</th>
+              <th scope="col"><span class="sr-only">관리</span></th>
+            </tr>
+          </thead>
+          <tbody id="schedule-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="schedule-cards" class="schedule-cards"></div>
     </div>
 
-    <div id="schedule-cards" class="schedule-cards"></div>
+    <!-- 달력 보기 -->
+    <div id="schedule-calendar" class="calendar" hidden>
+      <div class="cal-toolbar">
+        <div class="cal-nav" role="group" aria-label="달력 이동">
+          <button type="button" id="cal-prev" class="btn small ghost" aria-label="이전 달">‹</button>
+          <button type="button" id="cal-today" class="btn small">이번 달</button>
+          <button type="button" id="cal-next" class="btn small ghost" aria-label="다음 달">›</button>
+        </div>
+        <h3 id="cal-month" class="cal-title">2026년 12월</h3>
+        <p id="cal-summary" class="cal-summary"></p>
+        <div id="cal-legend" class="cal-legend" aria-label="색상 범례"></div>
+      </div>
+      <div class="cal-grid-head" aria-hidden="true">
+        <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+      </div>
+      <div id="cal-grid" class="cal-grid" role="grid" aria-label="월간 협력업체 공사일정"></div>
+      <div id="cal-day-panel" class="cal-day-panel" hidden>
+        <div class="cal-day-head">
+          <h3 id="cal-day-title" class="cal-day-title"></h3>
+          <button type="button" id="cal-day-close" class="btn tiny ghost">닫기</button>
+        </div>
+        <ul id="cal-day-list" class="cal-day-list"></ul>
+      </div>
+    </div>
 
     <p id="empty-state" class="empty" hidden>조건에 맞는 일정이 없습니다. <button type="button" id="btn-empty-add" class="btn tiny primary">+ 일정 등록</button></p>
 

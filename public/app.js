@@ -47,6 +47,9 @@
     schedules: [],
     companies: [],
     filters: { range: 'all', company: '', status: '', q: '' },
+    view: read('ws.view') === 'calendar' ? 'calendar' : 'list',
+    calMonth: '',
+    selectedDay: '',
     adminPin: read('ws.adminPin'),
     teamPin: read('ws.teamPin'),
     adminPinDefault: false,
@@ -551,7 +554,11 @@
     cards.textContent = '';
     list.forEach(function (item) { cards.appendChild(scheduleCard(item, today)); });
 
-    $('#empty-state').hidden = list.length > 0;
+    // 보기 전환(목록/달력) + 달력
+    applyView();
+    renderCalendar(list);
+
+    $('#empty-state').hidden = state.view === CAL_VIEW || list.length > 0;
     if (!list.length) {
       $('#empty-state').textContent = '';
       $('#empty-state').appendChild(document.createTextNode(
@@ -797,6 +804,216 @@
   }
 
   // ---------------------------------------------------------------------
+  //  달력 보기
+  // ---------------------------------------------------------------------
+  var CAL_MAX_ITEMS = 3;
+  var CAL_VIEW = 'calendar';
+
+  function applyView() {
+    var isCal = state.view === CAL_VIEW;
+    var listView = $('#schedule-list-view');
+    var cal = $('#schedule-calendar');
+    if (listView) listView.hidden = isCal;
+    if (cal) cal.hidden = !isCal;
+    Array.prototype.forEach.call(document.querySelectorAll('.view-btn[data-view]'), function (btn) {
+      var on = btn.dataset.view === state.view;
+      if (on) btn.classList.add('is-active');
+      else btn.classList.remove('is-active');
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function setView(view) {
+    state.view = view === CAL_VIEW ? CAL_VIEW : 'list';
+    store('ws.view', state.view);
+    applyView();
+    if (state.view === CAL_VIEW) renderCalendar(filtered());
+  }
+
+  function isNarrow() {
+    return !!(window.matchMedia && window.matchMedia('(max-width: 640px)').matches);
+  }
+
+  function shiftCalendarMonth(delta) {
+    state.calMonth = C.shiftMonth(state.calMonth || C.todayISO(), delta);
+    state.selectedDay = '';
+    renderSchedules();
+  }
+
+  function selectDay(iso) {
+    state.selectedDay = iso || '';
+    renderCalendar(filtered());
+    if (iso) {
+      var target = document.querySelector('.cal-cell[data-date="' + iso + '"] .cal-day');
+      if (target && document.activeElement === document.body) target.focus();
+    }
+  }
+
+  function renderCalendar(list) {
+    var cal = $('#schedule-calendar');
+    if (!cal || cal.hidden) return;
+
+    var today = C.todayISO();
+    if (!state.calMonth) state.calMonth = C.monthKey(today);
+    var grid = C.monthGrid(state.calMonth, today);
+    var byDay = C.groupByDay(list, grid);
+    var colorMap = C.companyColorMap(companyNames());
+
+    $('#cal-month').textContent = grid.title;
+
+    // 이 달에 걸친 일정 건수
+    var inMonth = [];
+    grid.weeks.forEach(function (row) {
+      row.forEach(function (cell) { if (cell.inMonth) inMonth.push(cell.iso); });
+    });
+    var monthCount = list.filter(function (item) {
+      return C.overlaps(item, inMonth[0], inMonth[inMonth.length - 1]);
+    }).length;
+    $('#cal-summary').textContent = '이 달 ' + monthCount + '건 / 조회 ' + list.length + '건';
+
+    renderCalendarLegend(colorMap);
+
+    var gridEl = $('#cal-grid');
+    gridEl.textContent = '';
+    grid.weeks.forEach(function (row) {
+      var weekEl = el('div', { class: 'cal-week', role: 'row' });
+      row.forEach(function (cell) {
+        weekEl.appendChild(calendarCell(cell, byDay[cell.iso] || [], colorMap));
+      });
+      gridEl.appendChild(weekEl);
+    });
+
+    renderDayPanel(grid, byDay, colorMap);
+  }
+
+  function renderCalendarLegend(colorMap) {
+    var box = $('#cal-legend');
+    if (!box) return;
+    box.textContent = '';
+    var names = companyNames();
+    names.slice(0, 8).forEach(function (name) {
+      box.appendChild(el('span', { class: 'cal-legend-item' }, [
+        el('span', { class: 'cal-dot ' + C.companyColorClass(name, colorMap), 'aria-hidden': 'true' }),
+        name
+      ]));
+    });
+    if (names.length) box.appendChild(el('span', { class: 'cal-legend-sep', 'aria-hidden': 'true' }));
+    C.STATUSES.forEach(function (status) {
+      box.appendChild(el('span', { class: 'cal-legend-item' }, [
+        el('span', { class: 'cal-dot stat ' + C.statusClass(status), 'aria-hidden': 'true' }),
+        status
+      ]));
+    });
+  }
+
+  function calendarCell(cell, items, colorMap) {
+    var isSelected = state.selectedDay === cell.iso;
+    var node = el('div', {
+      class: 'cal-cell' + (cell.inMonth ? '' : ' is-out') + (cell.isToday ? ' is-today' : '') +
+        (isSelected ? ' is-selected' : ''),
+      role: 'gridcell',
+      dataset: { date: cell.iso }
+    });
+
+    var dayLabel = Number(cell.iso.slice(5, 7)) + '월 ' + cell.day + '일 ' + C.WEEKDAY_KO[cell.weekday] + '요일';
+    node.appendChild(el('button', {
+      type: 'button',
+      class: 'cal-day',
+      text: String(cell.day),
+      'aria-label': dayLabel + ', 일정 ' + items.length + '건',
+      'aria-pressed': isSelected ? 'true' : 'false',
+      onclick: function () { selectDay(isSelected ? '' : cell.iso); }
+    }));
+
+    if (items.length) {
+      var wrap = el('div', { class: 'cal-items' });
+      items.slice(0, CAL_MAX_ITEMS).forEach(function (item) {
+        wrap.appendChild(calendarItem(item, dayLabel, colorMap));
+      });
+      if (items.length > CAL_MAX_ITEMS) {
+        var rest = items.length - CAL_MAX_ITEMS;
+        wrap.appendChild(el('button', {
+          type: 'button',
+          class: 'cal-more',
+          text: '+' + rest + '건',
+          'aria-label': dayLabel + ' 일정 ' + items.length + '건 모두 보기',
+          onclick: function () { selectDay(cell.iso); }
+        }));
+      }
+      node.appendChild(wrap);
+    }
+    return node;
+  }
+
+  function calendarItem(item, dayLabel, colorMap) {
+    var label = (item.company ? item.company + ' · ' : '') + (item.title || '');
+    var period = C.formatPeriod(item.start_date, item.end_date);
+    var btn = el('button', {
+      type: 'button',
+      class: 'cal-item ' + C.companyColorClass(item.company, colorMap) + ' ' + C.statusClass(item.status),
+      title: [label, item.status, period, item.manager ? '담당 ' + item.manager : ''].filter(Boolean).join(' / '),
+      'aria-label': dayLabel + ' ' + label + ', ' + (item.status || '상태 없음') + ', ' + period + ', 상세 보기',
+      onclick: function () { openScheduleDialog(item); }
+    });
+    btn.appendChild(el('span', { class: 'cal-st', 'aria-hidden': 'true' }));
+    btn.appendChild(el('span', { class: 'cal-item-label', text: label }));
+    return btn;
+  }
+
+  function renderDayPanel(grid, byDay, colorMap) {
+    var panel = $('#cal-day-panel');
+    if (!panel) return;
+
+    var iso = state.selectedDay;
+    if (!iso && isNarrow()) {
+      var today = C.todayISO();
+      var hasToday = grid.weeks.some(function (row) {
+        return row.some(function (cell) { return cell.iso === today; });
+      });
+      if (hasToday) iso = today;
+    }
+    if (!iso) { panel.hidden = true; return; }
+
+    state.selectedDay = iso;
+    panel.hidden = false;
+    var cellEl = document.querySelector('.cal-cell[data-date="' + iso + '"]');
+    if (cellEl) cellEl.classList.add('is-selected');
+
+    var items = byDay[iso] || [];
+    var d = C.toDate(iso);
+    var dayTitle = Number(iso.slice(5, 7)) + '월 ' + Number(iso.slice(8, 10)) + '일 (' +
+      C.WEEKDAY_KO[d ? d.getUTCDay() : 0] + ') · 일정 ' + items.length + '건';
+    $('#cal-day-title').textContent = dayTitle;
+
+    var list = $('#cal-day-list');
+    list.textContent = '';
+    if (!items.length) {
+      list.appendChild(el('li', { class: 'empty', text: '이 날짜에 등록된 일정이 없습니다.' }));
+      return;
+    }
+
+    items.forEach(function (item) {
+      var li = el('li', { class: 'cal-day-item ' + C.companyColorClass(item.company, colorMap) });
+      var open = el('button', {
+        type: 'button',
+        class: 'cal-day-open',
+        'aria-label': (item.company || '') + ' ' + (item.title || '') + ' 상세 정보 열기',
+        onclick: function () { openScheduleDialog(item); }
+      });
+      open.appendChild(el('span', { class: 'cal-day-main' }, [
+        el('span', { class: 'badge-status ' + C.statusClass(item.status), text: item.status || '-' }),
+        el('strong', { text: (item.company ? item.company + ' · ' : '') + (item.title || '') })
+      ]));
+      var meta = [C.formatPeriod(item.start_date, item.end_date)];
+      if (item.location) meta.push(item.location);
+      if (item.manager) meta.push('담당 ' + item.manager);
+      open.appendChild(el('span', { class: 'cal-day-meta', text: meta.join(' · ') }));
+      li.appendChild(open);
+      list.appendChild(li);
+    });
+  }
+
+  // ---------------------------------------------------------------------
   //  CSV 내보내기
   // ---------------------------------------------------------------------
   function exportCSV() {
@@ -939,6 +1156,20 @@
     $('#btn-notice-cancel-x').addEventListener('click', function () { closeDialog($('#notice-dialog')); });
 
     $('#btn-add').addEventListener('click', function () { openScheduleDialog(null); });
+
+    // 목록 / 달력 보기 전환
+    Array.prototype.forEach.call(document.querySelectorAll('.view-btn[data-view]'), function (btn) {
+      btn.addEventListener('click', function () { setView(btn.dataset.view); });
+    });
+    $('#cal-prev').addEventListener('click', function () { shiftCalendarMonth(-1); });
+    $('#cal-next').addEventListener('click', function () { shiftCalendarMonth(1); });
+    $('#cal-today').addEventListener('click', function () {
+      state.calMonth = C.monthKey(C.todayISO());
+      state.selectedDay = '';
+      renderSchedules();
+    });
+    $('#cal-day-close').addEventListener('click', function () { selectDay(''); });
+
     $('#schedule-form').addEventListener('submit', submitSchedule);
     $('#btn-schedule-cancel').addEventListener('click', function () { closeDialog($('#schedule-dialog')); });
     $('#btn-schedule-cancel-x').addEventListener('click', function () { closeDialog($('#schedule-dialog')); });
@@ -1025,6 +1256,8 @@
     state: state,
     renderSchedules: renderSchedules,
     renderNotices: renderNotices,
+    renderCalendar: renderCalendar,
+    setView: setView,
     exportCSV: exportCSV,
     openScheduleDialog: openScheduleDialog
   };

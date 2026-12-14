@@ -225,6 +225,95 @@
     }
   }
 
+  /** 'YYYY-MM-DD' · 'YYYY-MM' → 'YYYY-MM' (형식이 아니면 오늘 기준) */
+  function monthKey(value) {
+    var s = typeof value === 'string' ? value.slice(0, 7) : '';
+    return /^\d{4}-\d{2}$/.test(s) ? s : todayISO().slice(0, 7);
+  }
+
+  /** 달 이동: shiftMonth('2026-01', -1) → '2025-12' */
+  function shiftMonth(key, delta) {
+    var k = monthKey(key);
+    var y = Number(k.slice(0, 4));
+    var m = Number(k.slice(5, 7)) + Number(delta || 0);
+    while (m < 1) { m += 12; y -= 1; }
+    while (m > 12) { m -= 12; y += 1; }
+    return y + '-' + pad2(m);
+  }
+
+  /**
+   * 월간 달력 격자 (일요일 시작, 7열)
+   * 반환: { key, year, month, title, weeks: [[{ iso, day, weekday, inMonth, isToday }]] }
+   */
+  function monthGrid(key, today) {
+    var k = monthKey(key);
+    var base = today || todayISO();
+    var y = Number(k.slice(0, 4));
+    var m = Number(k.slice(5, 7));
+    var firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    var lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var totalCells = Math.ceil((firstDow + lastDay) / 7) * 7;
+    var start = isoOf(new Date(Date.UTC(y, m - 1, 1 - firstDow)));
+    var weeks = [];
+    for (var w = 0; w < totalCells / 7; w++) {
+      var row = [];
+      for (var i = 0; i < 7; i++) {
+        var iso = addDays(start, w * 7 + i);
+        row.push({
+          iso: iso,
+          day: Number(iso.slice(8, 10)),
+          weekday: i,
+          inMonth: iso.slice(0, 7) === k,
+          isToday: iso === base,
+        });
+      }
+      weeks.push(row);
+    }
+    return { key: k, year: y, month: m, title: y + '년 ' + m + '월', weeks: weeks };
+  }
+
+  /** 해당 날짜에 일정이 걸쳐 있는가 (기간 겹침) */
+  function occursOn(item, iso) {
+    var s = item && item.start_date;
+    if (!s || !iso) return false;
+    var e = item.end_date || s;
+    return s <= iso && e >= iso;
+  }
+
+  /** 격자의 날짜별 일정 묶음: { 'YYYY-MM-DD': [item, ...] } (받은 순서 유지) */
+  function groupByDay(list, grid) {
+    var map = {};
+    var days = [];
+    ((grid && grid.weeks) || []).forEach(function (row) {
+      row.forEach(function (cell) { map[cell.iso] = []; days.push(cell.iso); });
+    });
+    (list || []).forEach(function (item) {
+      var s = item && item.start_date;
+      if (!s) return;
+      var e = item.end_date || s;
+      days.forEach(function (iso) {
+        if (s <= iso && e >= iso) map[iso].push(item);
+      });
+    });
+    return map;
+  }
+
+  /** 업체명 → 색상 번호(0~7). 이름 순으로 배정해 서로 다른 업체가 다른 색을 갖도록 함 */
+  function companyColorMap(names) {
+    var sorted = (names || [])
+      .filter(function (name, i, arr) { return !!name && arr.indexOf(name) === i; })
+      .sort(function (a, b) { return String(a).localeCompare(String(b), 'ko'); });
+    var map = {};
+    sorted.forEach(function (name, i) { map[name] = i % 8; });
+    return map;
+  }
+
+  /** 업체 색상 클래스 (모르는 업체는 cc-8 회색) */
+  function companyColorClass(name, map) {
+    var idx = map && Object.prototype.hasOwnProperty.call(map, name) ? map[name] : 8;
+    return 'cc-' + idx;
+  }
+
   /** 다운로드용 파일명: 공사일정_2026-12-14.csv */
   function csvFileName(today) {
     return '공사일정_' + (today || todayISO()) + '.csv';
@@ -251,6 +340,13 @@
     formatTimestamp: formatTimestamp,
     statusClass: statusClass,
     csvFileName: csvFileName,
+    monthKey: monthKey,
+    shiftMonth: shiftMonth,
+    monthGrid: monthGrid,
+    occursOn: occursOn,
+    groupByDay: groupByDay,
+    companyColorMap: companyColorMap,
+    companyColorClass: companyColorClass,
   };
 
   if (typeof module === 'object' && module.exports) module.exports = api;

@@ -9,7 +9,8 @@
     "deploy": "wrangler pages deploy",
     "db:init": "wrangler d1 execute gumi-worksite --remote --file=./schema.sql",
     "db:init:local": "wrangler d1 execute gumi-worksite --local --file=./schema.sql",
-    "db:backup": "wrangler d1 export gumi-worksite --remote --output=backup.sql"
+    "db:backup": "wrangler d1 export gumi-worksite --remote --output=backup.sql",
+    "test": "node tests/calendar.test.js"
   },
   "devDependencies": {
     "wrangler": "^4.20.0"
