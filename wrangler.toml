@@ -16,7 +16,7 @@ pages_build_output_dir = "public"
 [[d1_databases]]
 binding = "DB"
 database_name = "gumi-worksite"
-database_id = "여기에_D1_database_id_붙여넣기"
+database_id = "e506a227-53c8-4017-840e-f7e0b26dbb6b"
 
 # ---------------------------------------------------------------------------
 # PIN 은 여기 적지 말고, 대시보드 > Settings > Variables and Secrets 에
