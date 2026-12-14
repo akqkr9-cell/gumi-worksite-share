@@ -1,0 +1,28 @@
+# Cloudflare Pages + D1 배포 설정
+# 문서: https://developers.cloudflare.com/pages/functions/wrangler-configuration/
+
+name = "gumi-worksite-share"
+compatibility_date = "2025-01-01"
+
+# 화면(정적 파일) 폴더 — 이 폴더가 그대로 웹 주소의 루트가 됩니다.
+pages_build_output_dir = "public"
+
+# ---------------------------------------------------------------------------
+# D1 데이터베이스 연결
+#   1) Cloudflare 대시보드 > D1 에서 데이터베이스를 만들고
+#   2) 아래 database_id 에 그 값을 붙여넣으세요.
+#   (database_name 은 대시보드에서 만든 이름과 같게 맞추면 편합니다)
+# ---------------------------------------------------------------------------
+[[d1_databases]]
+binding = "DB"
+database_name = "gumi-worksite"
+database_id = "여기에_D1_database_id_붙여넣기"
+
+# ---------------------------------------------------------------------------
+# PIN 은 여기 적지 말고, 대시보드 > Settings > Variables and Secrets 에
+# ADMIN_PIN / TEAM_PIN 으로 넣으세요. (저장소에 남지 않게)
+#
+# [vars]
+# ADMIN_PIN = "0000"
+# TEAM_PIN  = "gumi2026"
+# ---------------------------------------------------------------------------

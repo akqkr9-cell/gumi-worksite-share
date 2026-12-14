@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0b6bcb">
+<title>공무팀·협력사 공유 보드 | 영남에너지서비스 구미</title>
+<meta name="description" content="영남에너지서비스 구미 사업장 공무팀과 협력업체가 공지사항과 주간 공사일정을 함께 보고 입력하는 공유 보드입니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b6bcb'/%3E%3Ctext x='50' y='70' font-size='56' text-anchor='middle' fill='%23ffffff' font-family='sans-serif'%3E%EA%B3%B5%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<a class="skip-link" href="#main">본문으로 바로가기</a>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">공</span>
+    <div class="brand-text">
+      <p class="eyebrow">영남에너지서비스 · 구미 사업장 공무팀</p>
+      <h1>협력사 공유 보드</h1>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button type="button" id="btn-refresh" class="btn ghost" title="새로고침">
+      <span class="ico" aria-hidden="true">⟳</span><span class="btn-label">새로고침</span>
+    </button>
+    <button type="button" id="btn-theme" class="btn ghost icon-only" aria-label="화면 밝기 전환" title="다크 모드 전환">
+      <span id="theme-icon" aria-hidden="true">🌙</span>
+    </button>
+  </div>
+</header>
+
+<div id="banner" class="banner" role="status" hidden>
+  <span id="banner-text"></span>
+  <button type="button" id="banner-close" class="banner-close" aria-label="안내 닫기">×</button>
+</div>
+
+<main id="main">
+
+  <!-- 공지사항 -->
+  <section class="card" aria-labelledby="notice-heading">
+    <div class="card-head">
+      <h2 id="notice-heading">공지사항 · 공유사항</h2>
+      <div class="head-actions">
+        <span id="admin-state" class="admin-state" hidden>관리자 모드</span>
+        <button type="button" id="btn-notice-new" class="btn small primary" hidden>+ 공지 등록</button>
+        <button type="button" id="btn-admin" class="btn small ghost">관리자</button>
+        <button type="button" id="btn-admin-logout" class="btn small ghost" hidden>나가기</button>
+      </div>
+    </div>
+    <div id="notice-list" class="notice-list" aria-live="polite">
+      <p class="empty">공지를 불러오는 중…</p>
+    </div>
+    <p class="hint">고정 공지(📌)는 항상 맨 위에 표시됩니다. 공지 등록·수정은 관리자 PIN이 필요합니다.</p>
+  </section>
+
+  <!-- 공사일정 -->
+  <section class="card" aria-labelledby="schedule-heading">
+    <div class="card-head">
+      <h2 id="schedule-heading">협력업체 공사일정</h2>
+      <div class="head-actions">
+        <button type="button" id="btn-company-open" class="btn small ghost" hidden>업체 관리</button>
+        <button type="button" id="btn-export" class="btn small">CSV 내보내기</button>
+        <button type="button" id="btn-add" class="btn small primary">+ 일정 등록</button>
+      </div>
+    </div>
+
+    <div id="stat-row" class="stat-row" aria-live="polite"></div>
+
+    <div class="filters">
+      <div class="chips" role="group" aria-label="기간 선택">
+        <button type="button" class="chip is-active" data-range="all">전체</button>
+        <button type="button" class="chip" data-range="week">이번 주</button>
+        <button type="button" class="chip" data-range="today">오늘</button>
+      </div>
+      <label class="field-inline">
+        <span class="sr-only">업체</span>
+        <select id="filter-company">
+          <option value="">업체 전체</option>
+        </select>
+      </label>
+      <label class="field-inline">
+        <span class="sr-only">상태</span>
+        <select id="filter-status">
+          <option value="">상태 전체</option>
+          <option value="예정">예정</option>
+          <option value="진행중">진행중</option>
+          <option value="완료">완료</option>
+          <option value="보류">보류</option>
+        </select>
+      </label>
+      <div class="search">
+        <span class="search-ico" aria-hidden="true">⌕</span>
+        <input id="filter-q" type="search" placeholder="업체 · 공사명 · 위치 · 담당자 검색" autocomplete="off">
+      </div>
+      <button type="button" id="btn-filter-reset" class="btn tiny ghost">초기화</button>
+    </div>
+
+    <p id="result-count" class="result-count"></p>
+
+    <div id="schedule-table-wrap" class="table-wrap">
+      <table id="schedule-table">
+        <thead>
+          <tr>
+            <th scope="col">상태</th>
+            <th scope="col">업체</th>
+            <th scope="col">공사명 / 현장명</th>
+            <th scope="col">작업 기간</th>
+            <th scope="col">작업 위치</th>
+            <th scope="col">담당자</th>
+            <th scope="col">주요 작업 내용</th>
+            <th scope="col"><span class="sr-only">관리</span></th>
+          </tr>
+        </thead>
+        <tbody id="schedule-tbody"></tbody>
+      </table>
+    </div>
+
+    <div id="schedule-cards" class="schedule-cards"></div>
+
+    <p id="empty-state" class="empty" hidden>조건에 맞는 일정이 없습니다. <button type="button" id="btn-empty-add" class="btn tiny primary">+ 일정 등록</button></p>
+
+    <p class="hint">
+      일정 등록·수정·상태 변경은 현장 공유 코드(설정한 경우)만 있으면 누구나 가능합니다.
+      변경 즉시 모든 사용자에게 반영됩니다.
+    </p>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p>영남에너지서비스 구미 사업장 · 공무팀 공사감독</p>
+  <p class="footer-sub">문의: 공무팀 담당자 · 이 페이지는 Cloudflare Pages 무료 호스팅으로 운영됩니다.</p>
+</footer>
+
+<!-- 일정 등록/수정 -->
+<dialog id="schedule-dialog" class="modal">
+  <form id="schedule-form" novalidate>
+    <div class="modal-head">
+      <h2 id="schedule-dialog-title">일정 등록</h2>
+      <button type="button" class="modal-close" id="btn-schedule-cancel-x" aria-label="닫기">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="grid2">
+        <label class="field">
+          <span class="label">업체명 <em>*</em></span>
+          <select id="f-company">
+            <option value="">업체 선택</option>
+          </select>
+        </label>
+        <label class="field" id="f-company-custom-wrap" hidden>
+          <span class="label">업체명 직접 입력 <em>*</em></span>
+          <input id="f-company-custom" type="text" maxlength="60" placeholder="예: ○○건설">
+        </label>
+      </div>
+      <label class="field">
+        <span class="label">공사명 / 현장명 <em>*</em></span>
+        <input id="f-title" type="text" maxlength="160" placeholder="예: 구미 1공장 배관 교체" required>
+      </label>
+      <label class="field">
+        <span class="label">작업 위치(주소)</span>
+        <input id="f-location" type="text" maxlength="200" placeholder="예: 경북 구미시 산동읍 ○○로 12 (B동 밸브실)">
+      </label>
+      <div class="grid2">
+        <label class="field">
+          <span class="label">시작일 <em>*</em></span>
+          <input id="f-start" type="date" required>
+        </label>
+        <label class="field">
+          <span class="label">종료일</span>
+          <input id="f-end" type="date">
+        </label>
+      </div>
+      <label class="field">
+        <span class="label">주요 작업 내용</span>
+        <textarea id="f-desc" rows="3" maxlength="3000" placeholder="예: 노후 배관 20m 교체, 플랜지 용접"></textarea>
+      </label>
+      <div class="grid2">
+        <label class="field">
+          <span class="label">현장 담당자</span>
+          <input id="f-manager" type="text" maxlength="40" placeholder="예: 김대중">
+        </label>
+        <label class="field">
+          <span class="label">연락처</span>
+          <input id="f-contact" type="tel" maxlength="60" placeholder="예: 010-0000-0000">
+        </label>
+      </div>
+      <div class="grid2">
+        <label class="field">
+          <span class="label">상태</span>
+          <select id="f-status">
+            <option value="예정">예정</option>
+            <option value="진행중">진행중</option>
+            <option value="완료">완료</option>
+            <option value="보류">보류</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="label">비고</span>
+          <input id="f-note" type="text" maxlength="500" placeholder="예: 야간작업 있음 / 자재 입고 지연">
+        </label>
+      </div>
+      <p id="schedule-error" class="form-error" hidden></p>
+    </div>
+    <div class="modal-foot">
+      <button type="button" id="btn-schedule-delete" class="btn danger ghost" hidden>삭제</button>
+      <span class="spacer"></span>
+      <button type="button" id="btn-schedule-cancel" class="btn ghost">취소</button>
+      <button type="submit" id="btn-schedule-save" class="btn primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 공지 등록/수정 -->
+<dialog id="notice-dialog" class="modal">
+  <form id="notice-form" novalidate>
+    <div class="modal-head">
+      <h2 id="notice-dialog-title">공지 등록</h2>
+      <button type="button" class="modal-close" id="btn-notice-cancel-x" aria-label="닫기">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="field">
+        <span class="label">제목 <em>*</em></span>
+        <input id="n-title" type="text" maxlength="120" required placeholder="예: 특수건강진단 제출 안내 (12/24 마감)">
+      </label>
+      <label class="field">
+        <span class="label">내용</span>
+        <textarea id="n-body" rows="8" maxlength="8000" placeholder="여러 줄로 입력할 수 있습니다."></textarea>
+      </label>
+      <div class="grid2">
+        <label class="field">
+          <span class="label">작성자</span>
+          <input id="n-author" type="text" maxlength="40" value="공무팀">
+        </label>
+        <label class="check">
+          <input id="n-pinned" type="checkbox">
+          <span>📌 상단 고정</span>
+        </label>
+      </div>
+      <p id="notice-error" class="form-error" hidden></p>
+    </div>
+    <div class="modal-foot">
+      <span class="spacer"></span>
+      <button type="button" id="btn-notice-cancel" class="btn ghost">취소</button>
+      <button type="submit" class="btn primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- PIN 입력 -->
+<dialog id="pin-dialog" class="modal narrow">
+  <form id="pin-form" novalidate>
+    <div class="modal-head">
+      <h2 id="pin-title">관리자 PIN</h2>
+      <button type="button" class="modal-close" id="btn-pin-cancel-x" aria-label="닫기">×</button>
+    </div>
+    <div class="modal-body">
+      <p id="pin-desc" class="muted">PIN을 입력해 주세요.</p>
+      <input type="hidden" id="pin-role" value="admin">
+      <label class="field">
+        <span class="label">PIN</span>
+        <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="32" placeholder="숫자 또는 문자">
+      </label>
+      <p id="pin-error" class="form-error" hidden></p>
+    </div>
+    <div class="modal-foot">
+      <span class="spacer"></span>
+      <button type="button" id="btn-pin-cancel" class="btn ghost">취소</button>
+      <button type="submit" class="btn primary">확인</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 업체 목록 관리 -->
+<dialog id="company-dialog" class="modal">
+  <form id="company-form">
+    <div class="modal-head">
+      <h2>협력업체 목록 관리</h2>
+      <button type="button" class="modal-close" id="btn-company-cancel-x" aria-label="닫기">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="muted small">일정 등록 화면의 업체 선택지입니다. 관리자 PIN이 필요합니다.</p>
+      <ul id="company-list" class="company-list"></ul>
+      <div class="company-add">
+        <label class="field">
+          <span class="label">새 업체명</span>
+          <input id="c-name" type="text" maxlength="60" placeholder="예: ○○건설">
+        </label>
+        <label class="field">
+          <span class="label">담당자(선택)</span>
+          <input id="c-manager" type="text" maxlength="40">
+        </label>
+        <label class="field">
+          <span class="label">연락처(선택)</span>
+          <input id="c-contact" type="tel" maxlength="60">
+        </label>
+        <button type="submit" class="btn primary small">추가</button>
+      </div>
+      <p id="company-error" class="form-error" hidden></p>
+    </div>
+    <div class="modal-foot">
+      <span class="spacer"></span>
+      <button type="button" id="btn-company-close" class="btn ghost">닫기</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="/core.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

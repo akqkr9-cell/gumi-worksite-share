@@ -1,0 +1,20 @@
+{
+  "name": "gumi-worksite-share",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "영남에너지서비스 구미 사업장 공무팀·협력사 공지/공사일정 공유 보드 (Cloudflare Pages + D1)",
+  "scripts": {
+    "dev": "wrangler pages dev",
+    "deploy": "wrangler pages deploy",
+    "db:init": "wrangler d1 execute gumi-worksite --remote --file=./schema.sql",
+    "db:init:local": "wrangler d1 execute gumi-worksite --local --file=./schema.sql",
+    "db:backup": "wrangler d1 export gumi-worksite --remote --output=backup.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.20.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
